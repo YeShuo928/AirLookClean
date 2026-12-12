@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AirLook Clean</string>
+    <string name="hint_ip">设备 IP</string>
+    <string name="hint_port">控制端口</string>
+    <string name="btn_scan">扫描设备</string>
+    <string name="btn_wifi">WiFi 列表</string>
+    <string name="btn_stop">停止</string>
+    <string name="btn_photo">拍照</string>
+    <string name="btn_record">录像</string>
+    <string name="btn_device">设备</string>
+    <string name="status_idle">未连接 · 无广告 / 无统计</string>
+</resources>

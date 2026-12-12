@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0A0C0F</color>
+    <color name="surface">#12161C</color>
+    <color name="stroke">#1E242D</color>
+    <color name="text">#E8EEF6</color>
+    <color name="muted">#7A8798</color>
+    <color name="accent">#4C8DFF</color>
+    <color name="accent_dim">#1B2C4A</color>
+    <color name="danger">#FF6B6B</color>
+    <color name="icon_bg">#0B0E13</color>
+</resources>

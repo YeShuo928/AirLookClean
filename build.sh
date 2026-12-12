@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# 不依赖 Gradle / Android Studio 的构建脚本：aapt2 -> javac -> d8 -> zipalign -> apksigner
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+BT="$SDK/build-tools/34.0.0"
+PLATFORM="$SDK/platforms/android-34/android.jar"
+JAVA_BIN="${JAVA_HOME:+$JAVA_HOME/bin/}"
+
+for f in "$BT/aapt2" "$PLATFORM"; do
+  [ -e "$f" ] || { echo "缺少 $f，请先安装 platform 34 与 build-tools 34.0.0"; exit 1; }
+done
+
+BUILD="$ROOT/build"
+rm -rf "$BUILD"
+mkdir -p "$BUILD/gen" "$BUILD/classes" "$BUILD/dex"
+
+echo "==> aapt2 compile"
+"$BT/aapt2" compile --dir "$ROOT/app/src/main/res" -o "$BUILD/res.zip"
+
+echo "==> aapt2 link"
+"$BT/aapt2" link \
+  -o "$BUILD/base.apk" \
+  -I "$PLATFORM" \
+  --manifest "$ROOT/app/src/main/AndroidManifest.xml" \
+  -R "$BUILD/res.zip" \
+  --auto-add-overlay \
+  --java "$BUILD/gen" \
+  --min-sdk-version 24 \
+  --target-sdk-version 34 \
+  --version-code 7 --version-name 1.6
+
+echo "==> javac"
+find "$ROOT/app/src/main/java" "$BUILD/gen" -name '*.java' > "$BUILD/sources.txt"
+"${JAVA_BIN}javac" -encoding UTF-8 -source 8 -target 8 \
+  -bootclasspath "$PLATFORM:$BT/core-lambda-stubs.jar" \
+  -d "$BUILD/classes" @"$BUILD/sources.txt" 2> "$BUILD/javac.log" || { cat "$BUILD/javac.log"; exit 1; }
+grep -v "bootstrap class path" "$BUILD/javac.log" || true
+
+echo "==> d8"
+find "$BUILD/classes" -name '*.class' > "$BUILD/classes.txt"
+"$BT/d8" --lib "$PLATFORM" --min-api 24 --output "$BUILD/dex" @"$BUILD/classes.txt"
+
+echo "==> package"
+cp "$BUILD/base.apk" "$BUILD/unsigned.apk"
+(cd "$BUILD/dex" && zip -q -j "$BUILD/unsigned.apk" classes.dex)
+if [ -d "$ROOT/app/src/main/jniLibs" ]; then
+  mkdir -p "$BUILD/jni/lib"
+  cp -r "$ROOT/app/src/main/jniLibs/." "$BUILD/jni/lib/"
+  (cd "$BUILD/jni" && zip -q -r "$BUILD/unsigned.apk" lib)
+fi
+
+echo "==> zipalign"
+"$BT/zipalign" -f 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
+
+echo "==> sign"
+KS="$ROOT/debug.keystore"
+if [ ! -f "$KS" ]; then
+  "${JAVA_BIN}keytool" -genkeypair -keystore "$KS" -storepass android -keypass android \
+    -alias androiddebugkey -dname "CN=AirLookClean" -keyalg RSA -keysize 2048 -validity 10000 >/dev/null 2>&1
+fi
+"$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
+  --out "$ROOT/AirLookClean.apk" "$BUILD/aligned.apk"
+
+echo "完成: $ROOT/AirLookClean.apk"
