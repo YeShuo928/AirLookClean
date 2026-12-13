@@ -5,3 +5,5 @@ build/
 .idea/
 .gradle/
 local.properties
+.local/
+app/src/main/jniLibs/**/*.so
