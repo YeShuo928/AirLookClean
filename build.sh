@@ -14,7 +14,7 @@ done
 
 JNILIBS="$ROOT/app/src/main/jniLibs"
 
-# 原厂 libmlcamera-2.5.so 不从仓库分发（版权归深圳市模联科技），构建时从本机的原版 APK 里解出来
+# 取流库 libmlcamera-2.5.so 不从仓库分发，构建时从本机已有的安装包里解出来
 if ! ls "$JNILIBS"/*/libmlcamera-2.5.so >/dev/null 2>&1; then
   APK="${AIRLOOK_APK:-$ROOT/.local/base.apk}"
   if [ -f "$APK" ]; then
@@ -23,8 +23,8 @@ if ! ls "$JNILIBS"/*/libmlcamera-2.5.so >/dev/null 2>&1; then
     unzip -o -j "$APK" "lib/arm64-v8a/libmlcamera-2.5.so" -d "$JNILIBS/arm64-v8a" >/dev/null
     unzip -o -j "$APK" "lib/armeabi-v7a/libmlcamera-2.5.so" -d "$JNILIBS/armeabi-v7a" >/dev/null
   else
-    echo "缺少 app/src/main/jniLibs/*/libmlcamera-2.5.so，也没找到原版 APK：$APK"
-    echo "把原版 AIR-Look 的 base.apk 放到 $ROOT/.local/base.apk，或：AIRLOOK_APK=/path/base.apk ./build.sh"
+    echo "缺少 app/src/main/jniLibs/*/libmlcamera-2.5.so，也没找到安装包：$APK"
+    echo "把安装包放到 $ROOT/.local/base.apk，或：AIRLOOK_APK=/path/app.apk ./build.sh"
     exit 1
   fi
 fi

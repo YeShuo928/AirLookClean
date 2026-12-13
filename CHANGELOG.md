@@ -17,5 +17,5 @@
 - 补 `nativeCmdGetRemoteKey` 保活
 
 ## v1.1
-- 取流改用原厂 `libmlcamera-2.5.so`
+- 取流改用取流库
 - 设备列表按 MAC 去重，连接即停扫

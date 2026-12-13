@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 从原版 AIR-Look APK 里解出 libmlcamera-2.5.so，放到 jniLibs/ 下。
-# 仓库不包含这两个 so：版权归深圳市模联科技有限公司，只在你自己的设备上做互操作时使用。
+# 从本机已有的安装包里解出 libmlcamera-2.5.so，放到 jniLibs/ 下。
+# 仓库不包含这些二进制；请在你合法持有、且仅用于自己设备的前提下使用。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
