@@ -18,6 +18,11 @@
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
+    <!-- 只在用户自己已安装该 App 时，从它的 APK 里取出取流库自用；不做包枚举 -->
+    <queries>
+        <package android:name="com.air.airlook" />
+    </queries>
+
     <uses-feature android:name="android.hardware.wifi" android:required="true" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 

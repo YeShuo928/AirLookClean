@@ -1,5 +1,11 @@
 # 更新记录
 
+## v1.7
+- 新增「不内置取流库」构建（`BUNDLE_LIBS=0`，APK 约 290 KB）
+- 首次启动自动从本机已安装的原版 App 里提取 `libmlcamera-2.5.so` 并加载，支持 base + split APK
+- 导入入口兼容 `.so` 与整个 APK；`NativeLibs` 支持外部路径加载与 `retryLoad`
+- 清单增加 `<queries>` 声明，仅对那一个包名可见
+
 ## v1.6
 - 包名改为 `com.airlookclean.ys`
 - 新图标（自适应图标 + 五档 mipmap）

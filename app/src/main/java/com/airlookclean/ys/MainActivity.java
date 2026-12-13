@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
     private volatile boolean keepAliveRunning;
     private Thread keepAliveThread;
     private volatile String deviceIp = "192.168.0.10";
+    private java.io.File libFile;
     private final java.util.Set<String> seenMacs = new java.util.HashSet<>();
 
     private BroadcastReceiver wifiReceiver;
@@ -102,6 +103,29 @@ public class MainActivity extends Activity {
             logView.setVisibility(show ? View.VISIBLE : View.GONE);
             logToggle.setText(show ? "运行日志  \u2303" : "运行日志  \u2304");
         });
+
+        libFile = LibProvider.targetFile(this);
+        com.wifiview.nativelibs.NativeLibs.setAltPath(libFile.getAbsolutePath());
+        if (!com.wifiview.nativelibs.NativeLibs.isLoaded()) {
+            log("本机没有内置取流库，正在从已安装的原版 App 里提取 …");
+            ioExec.execute(() -> {
+                java.io.File f = LibProvider.autoExtractFromInstalledApp(this);
+                boolean loaded = false;
+                if (f != null) {
+                    com.wifiview.nativelibs.NativeLibs.setAltPath(f.getAbsolutePath());
+                    loaded = com.wifiview.nativelibs.NativeLibs.retryLoad();
+                }
+                final boolean ok = loaded;
+                main.post(() -> {
+                    if (ok) {
+                        log("已从本机安装包提取取流库并加载（" + libFile.length() + " 字节）");
+                        toast("取流库已就绪");
+                    } else {
+                        log("没自动找到取流库：可以在「设备 → 导入取流库」里选 .so 或原版 APK");
+                    }
+                });
+            });
+        }
 
         finder = new DeviceFinder();
         wifiConnector = new WifiConnector(this);
@@ -220,6 +244,57 @@ public class MainActivity extends Activity {
         return Math.round(getResources().getDisplayMetrics().density * v);
     }
 
+    private void chooseLib() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try {
+            startActivityForResult(i, 4);
+        } catch (Exception e) {
+            toast("这台机器没有文件选择器");
+        }
+    }
+
+    private void importLib(final android.net.Uri uri) {
+        ioExec.execute(() -> {
+            java.io.File tmp = new java.io.File(getCacheDir(), "import.tmp");
+            try {
+                java.io.InputStream in = getContentResolver().openInputStream(uri);
+                if (in == null) throw new java.io.IOException("读不到文件");
+                java.io.FileOutputStream out = new java.io.FileOutputStream(tmp);
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                out.close();
+                in.close();
+
+                java.io.File lib = LibProvider.targetFile(this);
+                boolean ok = LibProvider.extractFromZip(tmp, lib);   // 给的是 APK/zip
+                if (!ok || lib.length() == 0) {                       // 给的是单个 .so
+                    java.io.FileOutputStream os = new java.io.FileOutputStream(lib);
+                    java.io.InputStream is = new java.io.FileInputStream(tmp);
+                    while ((n = is.read(buf)) > 0) os.write(buf, 0, n);
+                    os.close();
+                    is.close();
+                    ok = lib.length() > 0;
+                }
+                tmp.delete();
+
+                com.wifiview.nativelibs.NativeLibs.setAltPath(lib.getAbsolutePath());
+                boolean loaded = ok && com.wifiview.nativelibs.NativeLibs.retryLoad();
+                log("导入 " + lib.length() + " 字节 -> 加载" + (loaded ? "成功" : "失败"));
+                final boolean l = loaded;
+                main.post(() -> {
+                    toast(l ? "取流库已加载" : "加载失败：确认是 libmlcamera-2.5.so 或含它的 APK");
+                    if (l && !previewing) startPreview();
+                });
+            } catch (Exception e) {
+                log("导入失败：" + e);
+                main.post(() -> toast("导入失败：" + e.getMessage()));
+            }
+        });
+    }
+
     private void addResult(String text, Runnable onClick) {
         main.post(() -> {
             Button b = new Button(this);
@@ -246,6 +321,9 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == 2 && resultCode == RESULT_OK) scanDevices();
+        if (requestCode == 4 && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            importLib(data.getData());
+        }
     }
 
     // ---------------- WiFi 列表（原版没有，这里只作为兜底） ----------------
@@ -755,7 +833,7 @@ public class MainActivity extends Activity {
     // ---------------- 设备指令 ----------------
 
     private void showDeviceMenu() {
-        String[] items = {"分辨率 640×480", "分辨率 1280×720", "分辨率 1920×1080", "读取电量", "重启设备", "重新探测设备 IP"};
+        String[] items = {"分辨率 640×480", "分辨率 1280×720", "分辨率 1920×1080", "读取电量", "重启设备", "重新探测设备 IP", "导入取流库 (.so / APK)"};
         new AlertDialog.Builder(this)
                 .setTitle("设备")
                 .setItems(items, (d, which) -> runCommand(which))
@@ -763,6 +841,10 @@ public class MainActivity extends Activity {
     }
 
     private void runCommand(int which) {
+        if (which == 6) {
+            chooseLib();
+            return;
+        }
         if (which == 5) {
             ioExec.execute(() -> {
                 String ip = discoverDeviceIp();
@@ -799,6 +881,7 @@ public class MainActivity extends Activity {
                     }
                     case 4: c.reboot(); break;
                     case 5: break;
+                    case 6: break;
                 }
                 if (which != 3) main.post(() -> toast("指令已发送"));
             } catch (Exception e) {

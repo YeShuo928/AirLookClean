@@ -12,10 +12,16 @@ for f in "$BT/aapt2" "$PLATFORM"; do
   [ -e "$f" ] || { echo "缺少 $f，请先安装 platform 34 与 build-tools 34.0.0"; exit 1; }
 done
 
+BUNDLE_LIBS="${BUNDLE_LIBS:-1}"
+VERSION_CODE="${VERSION_CODE:-7}"
+VERSION_NAME="${VERSION_NAME:-1.6}"
+
 JNILIBS="$ROOT/app/src/main/jniLibs"
 
 # 取流库 libmlcamera-2.5.so 不从仓库分发，构建时从本机已有的安装包里解出来
-if ! ls "$JNILIBS"/*/libmlcamera-2.5.so >/dev/null 2>&1; then
+if [ "$BUNDLE_LIBS" = "0" ]; then
+  echo "==> BUNDLE_LIBS=0：不打包取流库，APK 里不含任何第三方二进制"
+elif ! ls "$JNILIBS"/*/libmlcamera-2.5.so >/dev/null 2>&1; then
   APK="${AIRLOOK_APK:-$ROOT/.local/base.apk}"
   if [ -f "$APK" ]; then
     echo "==> 从 $APK 提取 libmlcamera-2.5.so"
@@ -46,7 +52,7 @@ echo "==> aapt2 link"
   --java "$BUILD/gen" \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 7 --version-name 1.6
+  --version-code "$VERSION_CODE" --version-name "$VERSION_NAME"
 
 echo "==> javac"
 find "$ROOT/app/src/main/java" "$BUILD/gen" -name '*.java' > "$BUILD/sources.txt"
@@ -62,7 +68,7 @@ find "$BUILD/classes" -name '*.class' > "$BUILD/classes.txt"
 echo "==> package"
 cp "$BUILD/base.apk" "$BUILD/unsigned.apk"
 (cd "$BUILD/dex" && zip -q -j "$BUILD/unsigned.apk" classes.dex)
-if [ -d "$ROOT/app/src/main/jniLibs" ]; then
+if [ "$BUNDLE_LIBS" != "0" ] && [ -d "$ROOT/app/src/main/jniLibs" ]; then
   mkdir -p "$BUILD/jni/lib"
   cp -r "$ROOT/app/src/main/jniLibs/." "$BUILD/jni/lib/"
   (cd "$BUILD/jni" && zip -q -r "$BUILD/unsigned.apk" lib)
@@ -80,4 +86,6 @@ fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
   --out "$ROOT/AirLookClean.apk" "$BUILD/aligned.apk"
 
-echo "完成: $ROOT/AirLookClean.apk"
+OUT="${OUT_APK:-$ROOT/AirLookClean.apk}"
+[ "$OUT" = "$ROOT/AirLookClean.apk" ] || mv -f "$ROOT/AirLookClean.apk" "$OUT"
+echo "完成: $OUT"

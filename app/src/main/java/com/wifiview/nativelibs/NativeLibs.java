@@ -14,8 +14,44 @@ public class NativeLibs {
     public static final short FORMAT_VIDEO_MJPEG = 1;
     public static final short FORMAT_VIDEO_YUYV = 4;
 
+    /** 库里内置的 so 加载失败时，从这个绝对路径再试一次（用户自己导入的取流库）。 */
+    private static volatile String sAltPath;
+    private static volatile boolean sLoaded;
+
     static {
-        System.loadLibrary("mlcamera-2.5");
+        sLoaded = load();
+    }
+
+    /** 必须在任何 native 方法被调用之前设置（MainActivity.onCreate 里）。 */
+    public static void setAltPath(String path) {
+        sAltPath = path;
+    }
+
+    public static boolean isLoaded() {
+        return sLoaded;
+    }
+
+    /** 用户导入取流库之后再重试加载。 */
+    public static boolean retryLoad() {
+        if (!sLoaded) sLoaded = load();
+        return sLoaded;
+    }
+
+    private static boolean load() {
+        try {
+            System.loadLibrary("mlcamera-2.5");
+            return true;
+        } catch (Throwable ignored) {
+        }
+        String alt = sAltPath;
+        if (alt != null) {
+            try {
+                System.load(alt);
+                return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     private long mNativePtr;

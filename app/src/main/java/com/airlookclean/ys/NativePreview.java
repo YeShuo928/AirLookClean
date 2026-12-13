@@ -70,6 +70,10 @@ public class NativePreview {
 
     private void loop(String ip) {
         try {
+            if (!NativeLibs.isLoaded()) {
+                fail("没有取流库：设备 → 导入取流库 (.so / APK)");
+                return;
+            }
             lib = new NativeLibs(ip);
             long ptr = lib.getPtr();
             listener.onLog("原生库 mlcamera-2.5 已加载，nativeCreateCamera(" + ip + ") ptr=" + ptr);

@@ -82,6 +82,23 @@ app/src/main/
 
 `com.wifiview.nativelibs` 这个包名、类名、方法名不能改：取流库用的是静态 JNI 注册（导出符号 `Java_com_wifiview_nativelibs_NativeLibs_xxx`），改一个字就 `UnsatisfiedLinkError`。
 
+### 运行时不内置库的版本
+
+`BUNDLE_LIBS=0` 构建出的 APK 里一个 `.so` 都没有（约 290 KB），适合不打算再分发二进制、只给自己用的场景：
+
+```bash
+BUNDLE_LIBS=0 VERSION_CODE=9 VERSION_NAME=1.7-nolib OUT_APK=AirLookClean-nolib.apk ./build.sh
+```
+
+这种包首次启动会自己找库：
+
+1. 用 `PackageManager` 查设备上是否装着那个原版 App（清单里只声明了这一个包名，不用 `QUERY_ALL_PACKAGES`）；
+2. 从它的 `sourceDir`、`publicSourceDir` 和 `splitSourceDirs`（ABI 分包时 so 可能在 `split_config.<abi>.apk` 里）逐个当 zip 打开；
+3. 按 `Build.SUPPORTED_ABIS` 优先取 `lib/<abi>/libmlcamera-2.5.so`，解到 `filesDir`；
+4. `System.load(绝对路径)` 加载，之后流程和内置版完全一样。
+
+自动找不到时（比如原版已经卸载），点界面上的 **设备 → 导入取流库 (.so / APK)**，选一个 `.so` 或整个 APK 都行。整个过程只读本机文件，不上传、不联网。
+
 ## 编译
 
 需要 JDK 17 + Android SDK（platform 34、build-tools 34.0.0），以及你自己合法持有的那份取流库：
